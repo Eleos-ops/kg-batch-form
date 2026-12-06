@@ -1,0 +1,304 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>New batch – Kara Gudina</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+  :root {
+    --bg: var(--tg-theme-bg-color, #ffffff);
+    --bg2: var(--tg-theme-secondary-bg-color, #f2f3f5);
+    --text: var(--tg-theme-text-color, #1c1c1e);
+    --hint: var(--tg-theme-hint-color, #8a8a8e);
+    --accent: var(--tg-theme-button-color, #2b7cd3);
+    --accent-text: var(--tg-theme-button-text-color, #ffffff);
+    --danger: var(--tg-theme-destructive-text-color, #d93a3a);
+    --line: color-mix(in srgb, var(--hint) 30%, transparent);
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg2); color: var(--text);
+         font: 15px/1.4 -apple-system, "Segoe UI", Roboto, sans-serif; }
+  main { max-width: 640px; margin: 0 auto; padding: 12px 12px 96px; }
+  h1 { font-size: 18px; margin: 4px 4px 12px; }
+  h2 { font-size: 13px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em;
+       color: var(--hint); margin: 18px 6px 6px; }
+  .card { background: var(--bg); border-radius: 12px; padding: 12px; }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .full { grid-column: 1 / -1; }
+  label { display: block; font-size: 12px; color: var(--hint); margin-bottom: 3px; }
+  input, select {
+    width: 100%; font: inherit; color: var(--text); background: var(--bg2);
+    border: 1px solid transparent; border-radius: 8px; padding: 9px 10px; outline: none; }
+  input:focus, select:focus { border-color: var(--accent); }
+  input.bad { border-color: var(--danger); }
+  .preview { margin-top: 10px; font-size: 13px; color: var(--hint); }
+  .preview b { color: var(--text); font-variant-numeric: tabular-nums; }
+  .trainee { background: var(--bg); border-radius: 12px; padding: 10px 12px 12px; margin-bottom: 8px; }
+  .trainee-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; }
+  .reg { font-weight: 600; font-size: 13px; font-variant-numeric: tabular-nums; }
+  .row3 { display: grid; grid-template-columns: 1.6fr .8fr .7fr; gap: 8px; margin-top: 8px; }
+  .stack > * + * { margin-top: 8px; }
+  button { font: inherit; border: 0; border-radius: 10px; cursor: pointer; }
+  .btn { background: var(--bg); color: var(--accent); padding: 11px; width: 100%; font-weight: 600; }
+  .icon { background: none; color: var(--danger); font-size: 13px; padding: 4px 6px; }
+  .note { font-size: 12px; color: var(--hint); margin: 6px 4px 0; }
+  .errors { color: var(--danger); font-size: 13px; margin: 10px 4px 0; white-space: pre-line; }
+  .meter { font-size: 12px; color: var(--hint); margin: 10px 4px 0; }
+  .meter.warn { color: var(--danger); }
+  #fallbackSubmit { display: none; margin-top: 14px; background: var(--accent); color: var(--accent-text); }
+</style>
+</head>
+<body>
+<main>
+  <h1>New batch</h1>
+
+  <h2>Batch details</h2>
+  <div class="card grid">
+    <div><label for="batch_no">Batch number</label><input id="batch_no" inputmode="numeric" placeholder="123"></div>
+    <div><label for="year">Year</label><input id="year" inputmode="numeric" maxlength="4" placeholder="2018"></div>
+    <div><label for="start_seq">Start numbering at</label><input id="start_seq" inputmode="numeric" value="1"></div>
+    <div><label for="occupation">Occupation</label><input id="occupation" placeholder="Domestic Work"></div>
+    <div class="full"><label for="assessment_center">Assessment center</label><input id="assessment_center" placeholder="Kara Gudina"></div>
+    <div class="full"><label for="training_month_en">Training month (English)</label><input id="training_month_en" placeholder="January 2018 E.C"></div>
+    <div class="full"><label for="training_month_om">Training month (Oromiffa)</label><input id="training_month_om" placeholder="Amajjii Bara 2018"></div>
+    <div class="full"><label for="issue_date">Issue date on certificate</label><input id="issue_date" placeholder="Jan. 14/2018 E.C"></div>
+    <div class="full preview" id="regPreview"></div>
+  </div>
+  <p class="note">“Start numbering at” is for sending a big batch in parts: first part from 1, next part from 41, and so on.</p>
+
+  <h2>Trainees <span id="count"></span></h2>
+  <button class="btn" id="importBtn" type="button">📄 Import Excel file</button>
+  <input type="file" id="fileInput" accept=".xlsx,.xls,.csv" hidden>
+  <p class="note" id="importStatus" style="margin-bottom:10px">Columns: <b>Full_Name, Oromiffaa_Name, Biometrics, Sex, Age</b> (first row = headers). You can edit the rows after importing.</p>
+  <div id="trainees"></div>
+  <button class="btn" id="addBtn" type="button">+ Add trainee</button>
+
+
+  <div class="meter" id="meter"></div>
+  <div class="errors" id="errors" role="alert"></div>
+  <button class="btn" id="fallbackSubmit" type="button">Send to bot</button>
+</main>
+
+<template id="rowTpl">
+  <div class="trainee">
+    <div class="trainee-head"><span class="reg"></span><button class="icon" type="button" data-del>Remove</button></div>
+    <div class="stack">
+      <div><label>Full name</label><input data-k="full" autocomplete="off"></div>
+      <div><label>Oromiffaa name</label><input data-k="om" autocomplete="off"></div>
+    </div>
+    <div class="row3">
+      <div><label>Labor ID (Biometrics)</label><input data-k="labor" autocomplete="off"></div>
+      <div><label>Sex</label><select data-k="sex"><option value=""></option><option>F</option><option>M</option></select></div>
+      <div><label>Age</label><input data-k="age" inputmode="numeric" maxlength="3"></div>
+    </div>
+  </div>
+</template>
+
+<script>
+(() => {
+  const tg = window.Telegram && Telegram.WebApp;
+  const inTelegram = !!(tg && tg.initData);
+  const MAX_BYTES = 4096;          // Telegram's limit for data sent back to the bot
+  const PREFIX = "KGDW";
+  const DRAFT_KEY = "kg-batch-draft-v1";
+  const FIELDS = ["batch_no", "year", "start_seq", "training_month_en", "training_month_om",
+                  "issue_date", "occupation", "assessment_center"];
+  const $ = (id) => document.getElementById(id);
+  const list = $("trainees");
+
+  // ---- prefill: draft first, otherwise the suggestions the bot put in the link
+  const params = new URLSearchParams(location.search);
+  let draft = null;
+  try { draft = JSON.parse(localStorage.getItem(DRAFT_KEY) || "null"); } catch (_) {}
+  FIELDS.forEach((k) => {
+    const v = draft?.info?.[k] ?? params.get(k);
+    if (v != null && v !== "") $(k).value = v;
+  });
+
+  function addRow(data = {}) {
+    const node = $("rowTpl").content.firstElementChild.cloneNode(true);
+    node.querySelectorAll("[data-k]").forEach((el) => { el.value = data[el.dataset.k] || ""; });
+    node.querySelector("[data-del]").addEventListener("click", () => { node.remove(); refresh(); });
+    list.appendChild(node);
+    refresh();
+    return node;
+  }
+
+  function rows() {
+    return [...list.children].map((n) => {
+      const r = {};
+      n.querySelectorAll("[data-k]").forEach((el) => { r[el.dataset.k] = el.value.trim().replace(/\s+/g, " "); });
+      return r;
+    });
+  }
+
+  const pad = (n) => String(n).padStart(2, "0");
+  function regNo(i) {
+    const b = $("batch_no").value.trim() || "…", y = $("year").value.trim() || "…";
+    const start = parseInt($("start_seq").value, 10) || 1;
+    return `${PREFIX}/${pad(start + i)}/${b}/${y}`;
+  }
+
+  function payload() {
+    const info = {};
+    FIELDS.forEach((k) => { info[k] = $(k).value.trim(); });
+    const r = rows().filter((x) => Object.values(x).some(Boolean))
+                    .map((x) => [x.full, x.om, x.labor, x.sex, x.age]);
+    return { v: 1, i: info, r };
+  }
+
+  function validate(p) {
+    const errs = [];
+    if (!/^\d{1,6}$/.test(p.i.batch_no)) errs.push("Batch number: digits only, e.g. 123.");
+    if (!/^\d{4}$/.test(p.i.year)) errs.push("Year: 4 digits, e.g. 2018.");
+    if (!/^\d{1,4}$/.test(p.i.start_seq) || +p.i.start_seq < 1) errs.push("Start numbering at: a number from 1.");
+    ["training_month_en", "training_month_om", "issue_date", "occupation", "assessment_center"].forEach((k) => {
+      if (!p.i[k]) errs.push(`${document.querySelector(`label[for=${k}]`).textContent} is empty.`);
+    });
+    if (!p.r.length) errs.push("Add at least one trainee.");
+    p.r.forEach((x, i) => { if (!x[0]) errs.push(`Trainee ${i + 1}: full name is empty.`); });
+    return errs;
+  }
+
+  const bytes = (s) => new TextEncoder().encode(s).length;
+
+  function refresh() {
+    const all = [...list.children];
+    all.forEach((n, i) => { n.querySelector(".reg").textContent = regNo(i); });
+    $("count").textContent = all.length ? `(${all.length})` : "";
+    $("regPreview").innerHTML = all.length
+      ? `Reg Nos: <b>${regNo(0)}</b>${all.length > 1 ? ` … <b>${regNo(all.length - 1)}</b>` : ""}` : "";
+    const size = bytes(JSON.stringify(payload()));
+    const m = $("meter");
+    m.textContent = `Size ${(size / 1024).toFixed(1)} of 4.0 KB` +
+      (size > MAX_BYTES ? " – too many trainees for one send. Send the rest as a second part." : "");
+    m.classList.toggle("warn", size > MAX_BYTES * 0.9);
+    const p = payload();
+    if (tg && tg.MainButton) {
+      tg.MainButton.setText(p.r.length ? `Generate ${p.r.length} trainee${p.r.length > 1 ? "s" : ""}` : "Generate");
+    }
+    saveDraft();
+  }
+
+  function saveDraft() {
+    const info = {};
+    FIELDS.forEach((k) => { info[k] = $(k).value; });
+    try { localStorage.setItem(DRAFT_KEY, JSON.stringify({ info, rows: rows() })); } catch (_) {}
+  }
+
+  // ---- import an Excel / CSV file (read on the phone; nothing is uploaded anywhere)
+  const SHEETJS = "https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js";
+  // same header names the bot accepts for /newbatch uploads
+  const ALIASES = {
+    full: ["full name", "fullname", "name", "trainee name", "candidate name"],
+    om: ["oromiffaa name", "oromiffa name", "afaan oromoo name", "oromo name", "maqaa"],
+    labor: ["biometrics", "biometric", "labor id", "labour id", "labor no", "biometrics id"],
+    sex: ["sex", "gender"],
+    age: ["age"],
+  };
+  const norm = (v) => String(v ?? "").replace(/[\s._\-/]+/g, " ").trim().toLowerCase();
+  const cell = (v) => (typeof v === "number" && Number.isInteger(v) ? String(v) : String(v ?? "")).replace(/\s+/g, " ").trim();
+  const status = (t) => { $("importStatus").textContent = t; };
+
+  function loadSheetJS() {
+    if (window.XLSX) return Promise.resolve();
+    return new Promise((ok, fail) => {
+      const s = document.createElement("script");
+      s.src = SHEETJS;
+      s.onload = ok;
+      s.onerror = () => fail(new Error("Couldn't load the Excel reader. Check the internet connection and try again."));
+      document.head.appendChild(s);
+    });
+  }
+
+  function mapHeaders(row) {
+    const m = {};
+    row.forEach((h, i) => {
+      const n = norm(h);
+      for (const [k, names] of Object.entries(ALIASES)) {
+        if (!(k in m) && names.includes(n)) m[k] = i;
+      }
+    });
+    return m;
+  }
+
+  function askReplace(n) {
+    const msg = `Replace the ${n} trainee${n > 1 ? "s" : ""} already in the form with the file's rows?`;
+    return new Promise((ok) => (tg?.showConfirm && inTelegram ? tg.showConfirm(msg, ok) : ok(confirm(msg))));
+  }
+
+  async function importFile(file) {
+    status(`Reading ${file.name}…`);
+    try {
+      await loadSheetJS();
+      const wb = XLSX.read(await file.arrayBuffer(), { type: "array" });
+      const table = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1, raw: true, defval: "" });
+      let h = table.slice(0, 10).findIndex((r) => "full" in mapHeaders(r));
+      if (h < 0) throw new Error("No “Full_Name” column found in the first rows. Check the headers: Full_Name, Oromiffaa_Name, Biometrics, Sex, Age.");
+      const m = mapHeaders(table[h]);
+      const get = (r, k) => (k in m ? cell(r[m[k]]) : "");
+      const found = table.slice(h + 1)
+        .map((r) => ({ full: get(r, "full"), om: get(r, "om"), labor: get(r, "labor"),
+                       sex: get(r, "sex").toUpperCase().slice(0, 1), age: get(r, "age") }))
+        .filter((r) => Object.values(r).some(Boolean))
+        .map((r) => ({ ...r, sex: ["F", "M"].includes(r.sex) ? r.sex : "" }));
+      if (!found.length) throw new Error("The file has no trainee rows under the headers.");
+
+      const filled = rows().filter((r) => Object.values(r).some(Boolean)).length;
+      if (filled && !(await askReplace(filled))) { status("Import cancelled."); return; }
+      list.innerHTML = "";
+      found.forEach(addRow);
+      const missing = Object.keys(ALIASES).filter((k) => !(k in m) && k !== "full");
+      status(`Imported ${found.length} trainee${found.length > 1 ? "s" : ""} from ${file.name}.` +
+             (missing.length ? ` No column for: ${missing.join(", ").replace("om", "Oromiffaa name").replace("labor", "Labor ID")}.` : "") +
+             " Check them below, then press Generate.");
+      $("errors").textContent = "";
+      tg?.HapticFeedback?.notificationOccurred("success");
+    } catch (e) {
+      status(e.message || String(e));
+      tg?.HapticFeedback?.notificationOccurred("error");
+    }
+  }
+
+  $("importBtn").addEventListener("click", () => $("fileInput").click());
+  $("fileInput").addEventListener("change", (ev) => {
+    const f = ev.target.files[0];
+    ev.target.value = "";  // allow importing the same file again
+    if (f) importFile(f);
+  });
+
+  $("addBtn").addEventListener("click", () => addRow().querySelector("input").focus());
+  document.addEventListener("input", refresh);
+  document.addEventListener("change", refresh);
+
+  function submit() {
+    const p = payload();
+    const errs = validate(p);
+    const text = JSON.stringify(p);
+    if (bytes(text) > MAX_BYTES) errs.push("Too many trainees for one send (limit about 4 KB). " +
+      "Send the first part, then open the form again and set “Start numbering at” for the rest.");
+    $("errors").textContent = errs.join("\n");
+    if (errs.length) { tg?.HapticFeedback?.notificationOccurred("error"); return; }
+    if (inTelegram) {
+      localStorage.removeItem(DRAFT_KEY);
+      tg.sendData(text);            // closes the form; the bot replies in the chat
+    } else {
+      $("errors").textContent = "Not inside Telegram: this is what would be sent:\n" + text;
+    }
+  }
+
+  if (tg) {
+    tg.ready();
+    tg.expand();
+    tg.MainButton.onClick(submit);
+    tg.MainButton.show();
+  }
+  if (!inTelegram) $("fallbackSubmit").style.display = "block";
+  $("fallbackSubmit").addEventListener("click", submit);
+  (draft?.rows?.length ? draft.rows : [{}]).forEach(addRow);  // saved draft, or one empty row
+  refresh();
+})();
+</script>
+</body>
+</html>
