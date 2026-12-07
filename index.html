@@ -98,7 +98,9 @@
 <script>
 (() => {
   const tg = window.Telegram && Telegram.WebApp;
-  const inTelegram = !!(tg && tg.initData);
+  // Opened from the bot's keyboard button, Telegram sends no initData, so check the platform
+  // instead: telegram-web-app.js reports "unknown" only in an ordinary browser.
+  const inTelegram = !!(tg && ((tg.platform && tg.platform !== "unknown") || tg.initData));
   const MAX_BYTES = 4096;          // Telegram's limit for data sent back to the bot
   const PREFIX = "KGDW";
   const DRAFT_KEY = "kg-batch-draft-v1";
